@@ -56,4 +56,25 @@ def get_scalar_docs():
         title="Scalar API",
     )
 
+@app.get("/weather")
+async def get_weather(lat: float, lon: float):
+    url = (
+        "https://api.open-meteo.com/v1/forecast"
+        f"?latitude={lat}&longitude={lon}&current_weather=true"
+    )
 
+    async with httpx.AsyncClient() as client:
+        response = await client.get(url)
+
+    if response.status_code != 200:
+        raise HTTPException(
+            status_code=502,
+            detail="Failed to fetch weather data"
+        )
+
+    data = response.json()
+
+    return {
+        "temperature": data["current_weather"]["temperature"],
+        "windspeed": data["current_weather"]["windspeed"]
+    }
