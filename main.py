@@ -1,7 +1,20 @@
 from typing import Any
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, status, APIRouter
+from scalar_fastapi import get_scalar_api_reference
+from pydantic import BaseModel, Field
+import httpx
 
-app = FastAPI()
+
+class BaseShipment(BaseModel):
+    content: str = Field(max_length=30)
+    weight: float = Field(description="Weight of the shipment in kg",lt=25,ge=1,)
+
+class ShipmentRead(BaseShipment):
+    pass
+
+class ShipmentCreate(BaseShipment):
+    pass
+
 
 shipments = {
     12701: {"weight": 0.6, "content": "glassware", "status": "placed"},
@@ -13,8 +26,34 @@ shipments = {
     12707: {"weight": 1.8, "content": "toys", "status": "placed"},
 }
 
-@app.get("/shipment/{id}")
-async def get_shipment(id: int) -> dict[str, Any]:
+app=FastAPI()
+
+@app.get("/shipment/{id}", response_model=ShipmentRead)
+async def get_shipment(id: int):
     if id not in shipments:
-        raise HTTPException(status_code=404, detail="Shipment not found")
+        raise HTTPException(status_code=404, detail="Not found")
     return shipments[id]
+
+
+@app.post('/shipment')
+def submit_shipment(shipment: ShipmentCreate) -> dict[str, Any]:
+    if not shipments:
+        new_id = 1
+    else:
+        new_id = max(shipments.keys()) + 1
+    
+    shipments[new_id] = {
+        **shipment.model_dump(),
+        "status": "placed",
+    }
+    
+    return {"id": new_id}
+
+@app.get("/scalar", include_in_schema=False)
+def get_scalar_docs():
+    return get_scalar_api_reference(
+        openapi_url=app.openapi_url,
+        title="Scalar API",
+    )
+
+
